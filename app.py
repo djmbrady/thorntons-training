@@ -27,6 +27,7 @@ HTML_TEMPLATE = """
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; background: #f6f8fa; color: #1f2328; }
     .container { max-width: 1520px; margin: 0 auto; }
+    .top-header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px; }
     h1 { margin-bottom: 6px; }
     h2 { margin-top: 24px; margin-bottom: 10px; font-size: 18px; }
     .sub { color: #57606a; margin-top: 0; margin-bottom: 16px; }
@@ -194,10 +195,10 @@ HTML_TEMPLATE = """
 </head>
 <body>
 <div class="container">
-<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;">
+  <div class="top-header">
     <div>
-      <h1 style="margin-bottom: 6px;">Training Matrix Dashboard</h1>
-      <p class="sub" style="margin-bottom: 16px;">Switch between the Training Dashboard, Active Operatives, Subcontractors, and Archived Leavers.</p>
+      <h1>Training Matrix Dashboard</h1>
+      <p class="sub">Switch between the Training Dashboard (Home), Active Operatives, Subcontractors, and Archived Leavers.</p>
     </div>
     {% if active_tab != 'dashboard' %}
       <a class="toggle-link" href="/?tab=dashboard&amber_days={{ amber_days }}">← Home (Training Dashboard)</a>
@@ -931,10 +932,10 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
     today = date.today()
 
     cur.execute("""
-        SELECT uid, status, first_name, surname, job_role, date_left, induction_date, start_date
-        FROM operatives
-        ORDER BY uid
-    """)
+                SELECT uid, status, first_name, surname, job_role, date_left, induction_date, start_date
+                FROM operatives
+                ORDER BY uid
+                """)
     operatives_rows = cur.fetchall()
 
     leavers_count = 0
@@ -955,13 +956,13 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
             leavers_count += 1
 
     cur.execute("""
-        SELECT uid, status, first_name, surname, job_role, overall_status, compliance_pct,
-               expired_count, expiring_soon_count, in_date_count, no_record_count,
-               completed_count, next_expiry
-        FROM v_operative_compliance
-        WHERE LOWER(COALESCE(status, '')) = 'active'
-        ORDER BY uid
-    """)
+                SELECT uid, status, first_name, surname, job_role, overall_status, compliance_pct,
+                       expired_count, expiring_soon_count, in_date_count, no_record_count,
+                       completed_count, next_expiry
+                FROM v_operative_compliance
+                WHERE LOWER(COALESCE(status, '')) = 'active'
+                ORDER BY uid
+                """)
     compliance_rows = cur.fetchall()
 
     in_date_records = sum(r.get("in_date_count") or 0 for r in compliance_rows)
@@ -1087,20 +1088,20 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
 
     active_uids = [r["uid"] for r in compliance_rows]
     cur.execute("""
-        SELECT id, course_name
-        FROM training_courses
-        WHERE is_active = TRUE
-        ORDER BY column_index NULLS LAST, course_name
-    """)
+                SELECT id, course_name
+                FROM training_courses
+                WHERE is_active = TRUE
+                ORDER BY column_index NULLS LAST, course_name
+                """)
     courses = cur.fetchall()
 
     records_by_uid = {uid: {} for uid in active_uids}
     if active_uids:
         cur.execute("""
-            SELECT uid, course_id, entry_kind, expiry_date, raw_value
-            FROM operative_training_records
-            WHERE uid = ANY(%s)
-        """, (active_uids,))
+                    SELECT uid, course_id, entry_kind, expiry_date, raw_value
+                    FROM operative_training_records
+                    WHERE uid = ANY(%s)
+                    """, (active_uids,))
         for rec in cur.fetchall():
             records_by_uid.setdefault(rec["uid"], {})[rec["course_id"]] = rec
 
@@ -1181,12 +1182,12 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
 
 def fetch_leavers(cur, search_query: str = "") -> list[dict]:
     cur.execute("""
-        SELECT uid, status, first_name, surname, job_role, date_left,
-               overall_status, expired_count, expiring_soon_count, in_date_count,
-               no_record_count, completed_count, next_expiry
-        FROM v_leavers_compliance
-        ORDER BY date_left DESC NULLS LAST, surname NULLS LAST, uid
-    """)
+                SELECT uid, status, first_name, surname, job_role, date_left,
+                       overall_status, expired_count, expiring_soon_count, in_date_count,
+                       no_record_count, completed_count, next_expiry
+                FROM v_leavers_compliance
+                ORDER BY date_left DESC NULLS LAST, surname NULLS LAST, uid
+                """)
     rows = cur.fetchall()
     q = (search_query or "").strip().lower()
     if not q:
