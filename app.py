@@ -194,11 +194,18 @@ HTML_TEMPLATE = """
 </head>
 <body>
 <div class="container">
-  <h1>Training Matrix Dashboard</h1>
-  <p class="sub">Switch between the Training Dashboard, Active Operatives, Subcontractors, and Archived Leavers.</p>
+<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 12px;">
+    <div>
+      <h1 style="margin-bottom: 6px;">Training Matrix Dashboard</h1>
+      <p class="sub" style="margin-bottom: 16px;">Switch between the Training Dashboard, Active Operatives, Subcontractors, and Archived Leavers.</p>
+    </div>
+    {% if active_tab != 'dashboard' %}
+      <a class="toggle-link" href="/?tab=dashboard&amber_days={{ amber_days }}">← Home (Training Dashboard)</a>
+    {% endif %}
+  </div>
 
   <div class="tabs">
-    <a class="tab-link {% if active_tab == 'dashboard' %}active{% endif %}" href="/?tab=dashboard&amber_days={{ amber_days }}">Training Dashboard</a>
+    <a class="tab-link {% if active_tab == 'dashboard' %}active{% endif %}" href="/?tab=dashboard&amber_days={{ amber_days }}">Home / Training Dashboard</a>
     <a class="tab-link {% if active_tab == 'operatives' %}active{% endif %}" href="/?tab=operatives{% if show_courses %}&show_courses=1{% endif %}">Active Operatives</a>
     <a class="tab-link {% if active_tab == 'subcontractors' %}active{% endif %}" href="/?tab=subcontractors{% if show_courses %}&show_courses=1{% endif %}">Subcontractors</a>
     <a class="tab-link {% if active_tab == 'leavers' %}active{% endif %}" href="/?tab=leavers">Leavers (Archived)</a>
@@ -880,13 +887,15 @@ def classify_input_value(raw_str: str) -> tuple[str, Optional[date], str]:
 
 def normalize_tab(tab_val: Optional[str]) -> str:
     val = (tab_val or "").strip().lower()
-    if val == "dashboard":
+    if val in {"", "home", "dashboard"}:
         return "dashboard"
     if val == "subcontractors":
         return "subcontractors"
     if val == "leavers":
         return "leavers"
-    return "operatives"
+    if val == "operatives":
+        return "operatives"
+    return "dashboard"
 
 
 def compute_record_status(rec: dict, today: date, amber_days: int) -> str:
