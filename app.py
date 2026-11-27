@@ -1,6 +1,5 @@
 import csv
 import io
-import json
 import os
 import re
 from datetime import date, datetime, timedelta
@@ -56,7 +55,6 @@ HTML_TEMPLATE = """
     .btn-delete { background: #cf222e; }
     .btn-delete:hover { background: #a40e26; }
 
-    /* Overall status filter chips */
     .status-list { display: flex; flex-wrap: wrap; gap: 8px; }
     .status-chip {
       display: inline-block;
@@ -126,14 +124,12 @@ HTML_TEMPLATE = """
     .alert-num { color: #cf222e; font-weight: 700; }
     .ok-num { color: #1a7f37; font-weight: 700; }
 
-    /* Consistent row & status colour coding across tables */
     tr.row-EXPIRED td { background: #fff5f5; }
     tr.row-EXPIRING-SOON td { background: #fffbe6; }
     tr.row-IN-DATE td { background: #f3fdf6; }
     tr.row-NO-RECORD td { background: #f6f8fa; }
     tr.row-COMPLETED td { background: #f0f8ff; }
 
-    /* Matrix cell tinting when showing all courses across */
     td.cell-EXPIRED { background: #ffebe9 !important; color: #cf222e; }
     td.cell-EXPIRING-SOON { background: #fff8c5 !important; color: #9a6700; }
     td.cell-IN-DATE { background: #dafbe1 !important; color: #1a7f37; }
@@ -150,7 +146,6 @@ HTML_TEMPLATE = """
     }
     .cell-status-hint { font-size: 11px; font-weight: 600; display: block; margin-bottom: 3px; }
 
-    /* Individual course table row tinting */
     tr.course-EXPIRED td { background: #fff5f5; }
     tr.course-EXPIRING-SOON td { background: #fffbe6; }
     tr.course-IN-DATE td { background: #f3fdf6; }
@@ -171,7 +166,6 @@ HTML_TEMPLATE = """
     .add-box { background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 14px 16px; margin-bottom: 16px; }
     .dash-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; padding: 12px 16px; margin-bottom: 18px; }
 
-    /* Pie chart & percentage legend layout */
     .chart-layout {
       display: grid;
       grid-template-columns: minmax(220px, 280px) 1fr;
@@ -201,12 +195,13 @@ HTML_TEMPLATE = """
 <body>
 <div class="container">
   <h1>Training Matrix Dashboard</h1>
-  <p class="sub">Switch between the Training Dashboard, Active Operatives, and Subcontractors.</p>
+  <p class="sub">Switch between the Training Dashboard, Active Operatives, Subcontractors, and Archived Leavers.</p>
 
   <div class="tabs">
     <a class="tab-link {% if active_tab == 'dashboard' %}active{% endif %}" href="/?tab=dashboard&amber_days={{ amber_days }}">Training Dashboard</a>
     <a class="tab-link {% if active_tab == 'operatives' %}active{% endif %}" href="/?tab=operatives{% if show_courses %}&show_courses=1{% endif %}">Active Operatives</a>
     <a class="tab-link {% if active_tab == 'subcontractors' %}active{% endif %}" href="/?tab=subcontractors{% if show_courses %}&show_courses=1{% endif %}">Subcontractors</a>
+    <a class="tab-link {% if active_tab == 'leavers' %}active{% endif %}" href="/?tab=leavers">Leavers (Archived)</a>
   </div>
 
   {% if message %}
@@ -227,7 +222,6 @@ HTML_TEMPLATE = """
       </form>
     </div>
 
-    <!-- Headline KPI Cards -->
     <div class="kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">Active Operatives</div>
@@ -251,7 +245,6 @@ HTML_TEMPLATE = """
       </div>
     </div>
 
-    <!-- Record Status Table + Pie Chart with Percentage Breakdown -->
     <div class="grid-2">
       <div class="card">
         <h3>Training Record Status (All Active Records)</h3>
@@ -307,7 +300,6 @@ HTML_TEMPLATE = """
       </div>
     </div>
 
-    <!-- Operative Status -->
     <div class="card" style="margin-bottom: 20px;">
       <h3>Operative Status (Worst Status per Operative)</h3>
       <div class="table-wrap" style="margin-bottom: 0;">
@@ -337,7 +329,6 @@ HTML_TEMPLATE = """
       </div>
     </div>
 
-    <!-- Data Checks -->
     <h2>Data Checks (Should All Be Zero)</h2>
     <div class="table-wrap">
       <table>
@@ -364,7 +355,6 @@ HTML_TEMPLATE = """
       </table>
     </div>
 
-    <!-- Priority Action: Operatives -->
     <h2>Priority Action — Operatives (Most Expired, Then Expiring, Then Missing)</h2>
     <div class="table-wrap">
       <table>
@@ -396,7 +386,6 @@ HTML_TEMPLATE = """
       </table>
     </div>
 
-    <!-- Priority Action: Top 10 Courses Requiring Action -->
     <h2>Top 10 Courses Requiring Action (Most Expired, Then Expiring, Then Missing)</h2>
     <div class="table-wrap">
       <table>
@@ -425,7 +414,6 @@ HTML_TEMPLATE = """
       </table>
     </div>
 
-    <!-- Full Training Course Breakdown -->
     <h2>Training Course Breakdown (All Courses, Active Operatives Only)</h2>
     <div class="table-wrap">
       <table>
@@ -508,9 +496,76 @@ HTML_TEMPLATE = """
       </script>
     {% endif %}
 
+  {% elif active_tab == 'leavers' %}
+    <div class="dash-bar">
+      <div>
+        <strong>ARCHIVED OPERATIVES (LEAVERS)</strong>
+        <span class="muted"> — Historical records excluded from active compliance figures</span>
+      </div>
+      <form method="get" class="inline-form">
+        <input type="hidden" name="tab" value="leavers" />
+        <label for="leaver_q" style="margin: 0;">Search:</label>
+        <input id="leaver_q" type="text" name="q" value="{{ search_query }}" placeholder="Name, UID, or Role" />
+        <button type="submit" class="btn-small">Search</button>
+        {% if search_query %}
+          <a class="toggle-link" href="/?tab=leavers">Reset</a>
+        {% endif %}
+      </form>
+    </div>
+
+    <div class="table-toolbar">
+      <h2>Archived Leavers ({{ leavers | length }})</h2>
+    </div>
+
+    {% if leavers %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>UID</th>
+              <th>Status</th>
+              <th>First Name</th>
+              <th>Surname</th>
+              <th>Job Role</th>
+              <th>Date Left</th>
+              <th>Overall Status</th>
+              <th>Expired</th>
+              <th>Expiring Soon</th>
+              <th>In Date</th>
+              <th>No Record</th>
+              <th>Completed</th>
+              <th>Next Expiry</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for l in leavers %}
+              {% set l_status = l.overall_status or 'NO RECORD' %}
+              {% set l_slug = l_status | replace(' ', '-') %}
+              <tr class="row-{{ l_slug }}">
+                <td>{{ l.uid }}</td>
+                <td>{{ l.status or 'leaver' }}</td>
+                <td>{{ l.first_name or '-' }}</td>
+                <td>{{ l.surname or '-' }}</td>
+                <td>{{ l.job_role or '-' }}</td>
+                <td>{{ l.date_left or '-' }}</td>
+                <td><span class="badge {{ l_status }}">{{ l_status }}</span></td>
+                <td>{{ l.expired_count or 0 }}</td>
+                <td>{{ l.expiring_soon_count or 0 }}</td>
+                <td>{{ l.in_date_count or 0 }}</td>
+                <td>{{ l.no_record_count or 0 }}</td>
+                <td>{{ l.completed_count or 0 }}</td>
+                <td>{{ l.next_expiry or '-' }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No archived leavers found.</p>
+    {% endif %}
+
   {% else %}
     <div class="grid-4">
-      <!-- 1. Search by Name, UID, or Company -->
       <form method="get" class="card">
         <input type="hidden" name="tab" value="{{ active_tab }}" />
         {% if show_courses %}<input type="hidden" name="show_courses" value="1" />{% endif %}
@@ -521,7 +576,6 @@ HTML_TEMPLATE = """
         <a href="/?tab={{ active_tab }}{% if show_courses %}&show_courses=1{% endif %}"><button type="button" class="btn-clear">Reset Filter</button></a>
       </form>
 
-      <!-- 2. Single Person Dropdown -->
       <form method="get" class="card">
         <input type="hidden" name="tab" value="{{ active_tab }}" />
         {% if show_courses %}<input type="hidden" name="show_courses" value="1" />{% endif %}
@@ -537,7 +591,6 @@ HTML_TEMPLATE = """
         </select>
       </form>
 
-      <!-- 3. Multiple People Selection -->
       <form method="get" class="card">
         <input type="hidden" name="tab" value="{{ active_tab }}" />
         {% if show_courses %}<input type="hidden" name="show_courses" value="1" />{% endif %}
@@ -553,7 +606,6 @@ HTML_TEMPLATE = """
         <button type="submit">Show Selected People</button>
       </form>
 
-      <!-- 4. Filter by Overall Status -->
       <div class="card">
         <h3>4. Overall Status</h3>
         <p class="muted">Click a status (or All Statuses) to list matching people:</p>
@@ -573,7 +625,6 @@ HTML_TEMPLATE = """
       </div>
     </div>
 
-    <!-- Matching People Table -->
     {% if matched_people is not none %}
       <div class="table-toolbar">
         <h2>{{ 'Active Operatives' if active_tab == 'operatives' else 'Subcontractors' }} ({{ matched_people | length }})</h2>
@@ -693,7 +744,6 @@ HTML_TEMPLATE = """
       {% endif %}
     {% endif %}
 
-    <!-- Individual Course Breakdown & Editor -->
     {% if single_person_records is not none %}
       <h2>Course Records for {{ single_person_label }} ({{ single_person_records | length }})</h2>
 
@@ -834,6 +884,8 @@ def normalize_tab(tab_val: Optional[str]) -> str:
         return "dashboard"
     if val == "subcontractors":
         return "subcontractors"
+    if val == "leavers":
+        return "leavers"
     return "operatives"
 
 
@@ -869,12 +921,11 @@ def worst_course_status(expired_cnt: int, soon_cnt: int, missing_cnt: int) -> st
 def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
     today = date.today()
 
-    # 1. Pull operative roster & data check info
     cur.execute("""
-                SELECT uid, status, first_name, surname, job_role, date_left, induction_date, start_date
-                FROM operatives
-                ORDER BY uid
-                """)
+        SELECT uid, status, first_name, surname, job_role, date_left, induction_date, start_date
+        FROM operatives
+        ORDER BY uid
+    """)
     operatives_rows = cur.fetchall()
 
     leavers_count = 0
@@ -894,15 +945,14 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
         else:
             leavers_count += 1
 
-    # 2. Pull per-operative record counts directly from v_operative_compliance (active only)
     cur.execute("""
-                SELECT uid, status, first_name, surname, job_role, overall_status, compliance_pct,
-                       expired_count, expiring_soon_count, in_date_count, no_record_count,
-                       completed_count, next_expiry
-                FROM v_operative_compliance
-                WHERE LOWER(COALESCE(status, '')) = 'active'
-                ORDER BY uid
-                """)
+        SELECT uid, status, first_name, surname, job_role, overall_status, compliance_pct,
+               expired_count, expiring_soon_count, in_date_count, no_record_count,
+               completed_count, next_expiry
+        FROM v_operative_compliance
+        WHERE LOWER(COALESCE(status, '')) = 'active'
+        ORDER BY uid
+    """)
     compliance_rows = cur.fetchall()
 
     in_date_records = sum(r.get("in_date_count") or 0 for r in compliance_rows)
@@ -969,7 +1019,6 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
         },
     ]
 
-    # 3. Operative status breakdown & priority list from compliance_rows
     op_has_expired = 0
     op_has_expiring = 0
     op_has_missing = 0
@@ -1027,23 +1076,22 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
         key=lambda x: (-x["expired_count"], -x["expiring_soon_count"], -x["no_record_count"], x["uid"])
     )
 
-    # 4. Course breakdowns
     active_uids = [r["uid"] for r in compliance_rows]
     cur.execute("""
-                SELECT id, course_name
-                FROM training_courses
-                WHERE is_active = TRUE
-                ORDER BY column_index NULLS LAST, course_name
-                """)
+        SELECT id, course_name
+        FROM training_courses
+        WHERE is_active = TRUE
+        ORDER BY column_index NULLS LAST, course_name
+    """)
     courses = cur.fetchall()
 
     records_by_uid = {uid: {} for uid in active_uids}
     if active_uids:
         cur.execute("""
-                    SELECT uid, course_id, entry_kind, expiry_date, raw_value
-                    FROM operative_training_records
-                    WHERE uid = ANY(%s)
-                    """, (active_uids,))
+            SELECT uid, course_id, entry_kind, expiry_date, raw_value
+            FROM operative_training_records
+            WHERE uid = ANY(%s)
+        """, (active_uids,))
         for rec in cur.fetchall():
             records_by_uid.setdefault(rec["uid"], {})[rec["course_id"]] = rec
 
@@ -1120,6 +1168,31 @@ def build_training_dashboard_data(cur, amber_days: int = 90) -> dict:
         "expired_records": expired_records,
         "no_record_records": no_record_records,
     }
+
+
+def fetch_leavers(cur, search_query: str = "") -> list[dict]:
+    cur.execute("""
+        SELECT uid, status, first_name, surname, job_role, date_left,
+               overall_status, expired_count, expiring_soon_count, in_date_count,
+               no_record_count, completed_count, next_expiry
+        FROM v_leavers_compliance
+        ORDER BY date_left DESC NULLS LAST, surname NULLS LAST, uid
+    """)
+    rows = cur.fetchall()
+    q = (search_query or "").strip().lower()
+    if not q:
+        return rows
+
+    filtered = []
+    for r in rows:
+        uid = (r.get("uid") or "").lower()
+        first = (r.get("first_name") or "").lower()
+        surname = (r.get("surname") or "").lower()
+        role = (r.get("job_role") or "").lower()
+        full = f"{first} {surname}".strip()
+        if q in uid or q in first or q in surname or q in full or q in role:
+            filtered.append(r)
+    return filtered
 
 
 def matches_search(person: dict, query_lower: str, tab: str) -> bool:
@@ -1271,7 +1344,7 @@ def build_return_url(tab: str, form_data) -> str:
 @app.get("/export-csv")
 def export_csv():
     active_tab = normalize_tab(request.args.get("tab"))
-    if active_tab == "dashboard":
+    if active_tab in {"dashboard", "leavers"}:
         active_tab = "operatives"
     search_query = (request.args.get("q") or "").strip()
     selected_uid = (request.args.get("uid") or "").strip()
@@ -1442,6 +1515,7 @@ def index():
     is_error = request.args.get("err") == "1"
 
     dash = None
+    leavers = []
     all_people = []
     status_counts = []
     matched_people = None
@@ -1455,6 +1529,8 @@ def index():
         with conn.cursor() as cur:
             if active_tab == "dashboard":
                 dash = build_training_dashboard_data(cur, amber_days=amber_days)
+            elif active_tab == "leavers":
+                leavers = fetch_leavers(cur, search_query=search_query)
             else:
                 all_people, status_counts = fetch_people_and_counts(cur, active_tab)
 
@@ -1542,6 +1618,7 @@ def index():
         amber_days=amber_days,
         today_str=date.today().strftime("%d %B %Y"),
         dash=dash,
+        leavers=leavers,
         search_query=search_query,
         all_people=all_people,
         status_counts=status_counts,
