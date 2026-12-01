@@ -46,7 +46,7 @@ jobs:
         run: python agent-repo/cve_identifier.py
 
       - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.2.0
+        uses: aquasecurity/setup-trivy@v0.3.1
         with:
           cache: true
 
