@@ -45,6 +45,11 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python agent-repo/cve_identifier.py
 
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@v0.2.0
+        with:
+          cache: true
+
       - name: Run Docker Image Identification Agent
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
