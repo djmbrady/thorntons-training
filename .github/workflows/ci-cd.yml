@@ -20,15 +20,6 @@ jobs:
       - name: Build Container Image
         run: docker build -t py-service:${{ github.sha }} .
 
-      # Optional: keep your raw Trivy check, pinned to a post-incident release with the v prefix
-      - name: Run Trivy Vulnerability Scanner
-        uses: aquasecurity/trivy-action@v0.36.0
-        with:
-          image-ref: 'ts-api:${{ github.sha }}'
-          format: 'table'
-          exit-code: '0'
-          severity: 'CRITICAL,HIGH'
-
       - name: Checkout CVE Identification Agent
         uses: actions/checkout@v4
         with:
